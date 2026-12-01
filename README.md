@@ -39,23 +39,23 @@ New games are sorted like this:
 
 Steam can't tell whether you finished a game, so mark those **Completed** yourself. Developer, genres and descriptions fill in by themselves.
 
-### One-click sync (needs cloud sync)
+### Import (the default)
 
-Steam's API blocks requests from web pages, so a small GitHub Action in your **private data repo** fetches the library for the app. Your Steam API key is stored there as a repo secret and never reaches the browser.
+Click the cloud icon, then **Import from Steam**:
+1. Enter your Steam ID and your Steam Web API key, then click **Open my Steam library**. The key is free from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey); for the domain, type anything, e.g. `localhost`.
+2. Copy the page Steam shows, paste it back, and click **Continue**.
 
-One-time setup: cloud icon → **Steam sync setup**.
+GameList never saves the key. Keep it in your password manager, or make a new one each time. Steam's link contains the key, so close that tab when you're done.
+
+### Optional: one-click sync (needs cloud sync)
+
+If you'd rather not paste, a GitHub Action in your private data repo can fetch the library for you. The trade-off is that your Steam key stays stored there as a repo secret. To set it up, click the cloud icon, then **set up one-click Steam sync**:
 1. Edit your fine-grained GitHub token and add **Actions: Read and write** and **Workflows: Read and write**.
 2. Click **Add it for me**. This commits `.github/workflows/gamelist-steam.yml` to the private repo.
-3. In the private repo, go to **Settings → Secrets and variables → Actions** and add two secrets:
-   - `STEAM_API_KEY`: free from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). For the domain, type anything, e.g. `localhost`.
-   - `STEAM_ID`: your 17-digit Steam ID.
+3. Add the repo secrets `STEAM_API_KEY` and `STEAM_ID` under **Settings → Secrets and variables → Actions**.
 4. In Steam, set **Privacy settings → Game details** to **Public**.
 
-After that, **Sync from Steam** runs the workflow. It saves `steam-library.json` in the private repo, and the app shows what will change before applying it. A run takes 20 to 40 seconds.
-
-### Without cloud sync: paste
-
-Click **Import from Steam** (it's called **Import by pasting** when cloud sync is on). Enter your Steam ID and API key and click **Open my Steam library**, then copy the page Steam shows and paste it back. The key isn't saved. This uses the same merge rules as the one-click sync.
+Then **Sync from Steam** runs the workflow, which takes 20 to 40 seconds. It uses the same merge rules as the import.
 
 ## Install it on your phone
 

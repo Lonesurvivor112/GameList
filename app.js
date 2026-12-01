@@ -204,7 +204,7 @@ function renderGrid() {
         ${empty ? '<p class="small muted" style="margin-top:18px">Already use GameList on another device? <button class="linkbtn" data-open-settings>Connect cloud sync</button> or restore a backup.</p>' : ''}
       </div>`;
     $('#empty-add').addEventListener('click', openAdd);
-    $('#empty-steam')?.addEventListener('click', () => (state.sync.connected ? syncFromSteam() : openSteamImport()));
+    $('#empty-steam')?.addEventListener('click', openSteamImport);
     grid.querySelector('[data-open-settings]')?.addEventListener('click', openSettings);
     return;
   }
@@ -531,7 +531,7 @@ function renderSyncBox() {
   if (!box) return;
   const i = state.sync;
   const sb = $('#steam-box');
-  if (sb && !!sb.querySelector('#b-steam-sync') !== !!i.connected) { sb.innerHTML = steamSection(); bindSteamSection(); }
+  if (sb && !!sb.querySelector('[data-steam-on]') !== !!i.connected) { sb.innerHTML = steamSection(); bindSteamSection(); }
 
   if (i.connected) {
     let line;
@@ -675,12 +675,12 @@ function steamSection() {
   const on = state.sync.connected;
   return `
     <h3 class="eyebrow">Steam library</h3>
-    <p class="muted">Pull in every game you own on Steam, with hours played. Syncing again only adds new games and updates hours and last-played dates. Your statuses, notes and ratings are never changed.</p>
+    <p class="muted">Pull in every game you own on Steam, with hours played. Importing again only adds new games and updates hours and last-played dates. Your statuses, notes and ratings are never changed.</p>
     <div class="actions">
-      ${on ? '<button class="btn primary" id="b-steam-sync">Sync from Steam</button><button class="btn" id="b-steam-setup">Steam sync setup</button>' : ''}
-      <button class="btn" id="b-steam">${on ? 'Import by pasting' : 'Import from Steam'}</button>
+      <button class="btn primary" id="b-steam">Import from Steam</button>
+      ${on && prefs.get('steamWorkflow') === '1' ? '<button class="btn" id="b-steam-sync">Sync from Steam</button>' : ''}
     </div>
-    ${on ? '' : '<p class="hint">Turn on cloud sync above to sync Steam with one click.</p>'}`;
+    ${on ? `<p class="hint" data-steam-on>Optional: <button class="linkbtn" id="b-steam-setup">set up one-click Steam sync</button>. It keeps your Steam key as a secret in your private GitHub repo instead of you pasting it each time.</p>` : ''}`;
 }
 
 function bindSteamSection() {
@@ -750,6 +750,7 @@ function openSteamSetup(reason) {
     try {
       await sync.writeFile(steam.WORKFLOW_PATH, steam.WORKFLOW_YAML, 'GameList: add Steam sync workflow');
       msg.textContent = '✓ Added';
+      prefs.set('steamWorkflow', '1');
     } catch (e) {
       btn.disabled = false;
       msg.textContent = e.status === 403 || e.status === 404
@@ -770,7 +771,7 @@ function openSteamImport() {
         <label>Steam Web API key<input id="st-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="32 letters and numbers"></label>
       </div>
       <p class="hint"><strong>Steam ID:</strong> the 17-digit number on Steam's <strong>Account details</strong> page, or in your profile link if it ends in <code>/profiles/7656…</code>.
-        <strong>API key:</strong> free at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a>. For the domain, type anything, e.g. <code>localhost</code>. The key isn't saved.</p>
+        <strong>API key:</strong> free at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a>. For the domain, type anything, e.g. <code>localhost</code>. GameList never saves the key. Steam's link contains it, so close that tab when you're done.</p>
       <button type="button" class="btn" id="st-open">Open my Steam library ↗</button>
       <h3 class="eyebrow">2. Bring it back here</h3>
       <p class="hint">Steam shows a page of text. Select all of it (Ctrl+A, or Cmd+A on a Mac), copy it, and paste it below.</p>
