@@ -179,13 +179,14 @@ function fromB64(b64){
 }
 
 /* -> { sha, text } or null when the file doesn't exist yet */
-async function readRemote(){
-  var url = contentsUrl(cfg.path) + '?ref=' + encodeURIComponent(cfg.branch);
+async function readRemote(path){
+  path = path || cfg.path;
+  var url = contentsUrl(path) + '?ref=' + encodeURIComponent(cfg.branch);
   var res = await call(url, { headers: headers() });
   if (res.status === 404) return null;
   if (!res.ok) throw apiError(res);
   var j = await res.json();
-  if (Array.isArray(j) || j.type !== 'file') throw new Error(cfg.path + ' is a folder in the repo, not a file.');
+  if (Array.isArray(j) || j.type !== 'file') throw new Error(path + ' is a folder in the repo, not a file.');
   if (j.encoding === 'base64' && j.content) return { sha: j.sha, text: fromB64(j.content) };
   /* over 1 MB the JSON response leaves content out; fetch it raw instead */
   var raw = await call(url, { headers: headers({ Accept: 'application/vnd.github.raw+json' }) });
@@ -446,4 +447,52 @@ export function disconnect(){
 export function defaults(){
   var s = loadSettings();
   return { owner: s.owner || '', repo: s.repo || '', branch: s.branch || 'main', path: s.path || DEFAULT_PATH, hasToken: !!s.token };
+}
+
+/* ---------------- extras for the Steam sync ----------------
+   Steam's API can't be called from a browser, so a GitHub Action in the same
+   private repo fetches the Steam library and commits it as a file. These read
+   that file, add the workflow, and start or check a run. */
+
+function needCfg(){
+  if (!cfg) throw new Error('Connect cloud sync first.');
+}
+
+export async function readFile(path){
+  needCfg();
+  return readRemote(path);
+}
+
+export async function writeFile(path, text, message){
+  needCfg();
+  var cur = await readRemote(path).catch(function(e){ if (e.status === 404) return null; throw e; });
+  if (cur && cur.text === text) return cur.sha;
+  return writeRemote(text, cur ? cur.sha : null, path, message);
+}
+
+/* -> true when a run was started. A 403/404 is thrown with .status set. */
+export async function runWorkflow(file){
+  needCfg();
+  var res = await call(repoUrl() + '/actions/workflows/' + encodeURIComponent(file) + '/dispatches', {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ref: cfg.branch })
+  });
+  if (res.status === 204) return true;
+  var e = new Error('GitHub error ' + res.status + '.');
+  e.status = res.status;
+  throw e;
+}
+
+/* The newest run of a workflow: { status, conclusion, url, createdAt } or null. */
+export async function latestRun(file){
+  needCfg();
+  var res = await call(repoUrl() + '/actions/workflows/' + encodeURIComponent(file) + '/runs?per_page=1', { headers: headers() });
+  if (!res.ok) return null;
+  var r = ((await res.json()).workflow_runs || [])[0];
+  return r ? { status: r.status, conclusion: r.conclusion, url: r.html_url, createdAt: r.created_at } : null;
+}
+
+export function repoWebUrl(){
+  return cfg ? 'https://github.com/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) : '';
 }

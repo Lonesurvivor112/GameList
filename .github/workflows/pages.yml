@@ -32,7 +32,7 @@ jobs:
       - name: Stage the site
         run: |
           mkdir -p _site/icons
-          cp index.html app.js store.js sync.js lookup.js sw.js styles.css manifest.webmanifest _site/
+          cp index.html app.js store.js sync.js lookup.js steam.js sw.js styles.css manifest.webmanifest _site/
           cp icons/*.png icons/icon.svg _site/icons/
           touch _site/.nojekyll
 

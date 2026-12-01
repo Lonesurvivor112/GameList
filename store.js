@@ -214,7 +214,7 @@ export function exportAll() {
 
 /* ---- input hygiene: anything from a file or the cloud is reshaped to the
    fields the app knows, with the types it expects. ---- */
-export const STATUSES = ['completed', 'playing', 'backlog', 'played', 'dropped'];
+export const STATUSES = ['completed', 'playing', 'backlog', 'unplayed', 'played', 'dropped'];
 const STR_FIELDS = {
   title: 300, platform: 100, completion: 100, notes: 20000,
   source: 20, sourceId: 40, steamId: 20, wikiTitle: 300,

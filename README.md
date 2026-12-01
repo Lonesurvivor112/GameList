@@ -26,18 +26,36 @@ All three can be reached straight from the browser with no key. Steam's store AP
 
 If a game can't be found, add it manually. Under **Artwork** in the edit form you can paste a Steam store link (to use its Steam artwork) or any `https://` image address as a custom cover.
 
-## Import your Steam library
+## Steam library
 
-Click the **cloud icon**, then **Import from Steam**. It adds every game you own on Steam, with your hours played and the date you last played each one. Run it again any time to update your hours. It never makes duplicates.
+GameList can pull in every game you own on Steam, with your hours played and the date you last played each one.
 
-1. Get a free **Steam Web API key** at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). For the domain, type anything, e.g. `localhost`.
-2. Find your **Steam ID**: the 17-digit number (starting `7656…`) on Steam's *Account details* page.
-3. In the import window, enter both and click **Open my Steam library**. Steam opens your library as a page of text in a new tab.
-4. Select all of it, copy it, paste it back into GameList and click **Continue**. You can also save that page as a file and choose the file instead.
+**Syncing again never overwrites your edits.** It only adds games that are new on Steam, raises hours, and moves last-played dates forward. Titles, statuses, notes, ratings and dates you've set are left alone. The one exception: an **Unplayed** game moves to **Played** once Steam shows hours for it.
 
-Played games go to **Played**, or **Playing** if you played them in the last two weeks. Games you've never played are only added if you tick the box, and they go to **Want to Play**. Steam can't tell whether you finished a game, so move those to **Completed** yourself. Developer, genres and descriptions fill in by themselves shortly afterwards.
+New games are sorted like this:
+- **0 hours:** Unplayed
+- **Played in the last two weeks:** Playing
+- **Anything else:** Played
 
-This takes a copy-and-paste because Steam's API blocks requests from web pages. Your API key is only used to build the link and isn't saved anywhere. If Steam returns no games, set **Privacy settings → Game details** to **Public** on your Steam profile.
+Steam can't tell whether you finished a game, so mark those **Completed** yourself. Developer, genres and descriptions fill in by themselves.
+
+### One-click sync (needs cloud sync)
+
+Steam's API blocks requests from web pages, so a small GitHub Action in your **private data repo** fetches the library for the app. Your Steam API key is stored there as a repo secret and never reaches the browser.
+
+One-time setup: cloud icon → **Steam sync setup**.
+1. Edit your fine-grained GitHub token and add **Actions: Read and write** and **Workflows: Read and write**.
+2. Click **Add it for me**. This commits `.github/workflows/gamelist-steam.yml` to the private repo.
+3. In the private repo, go to **Settings → Secrets and variables → Actions** and add two secrets:
+   - `STEAM_API_KEY`: free from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). For the domain, type anything, e.g. `localhost`.
+   - `STEAM_ID`: your 17-digit Steam ID.
+4. In Steam, set **Privacy settings → Game details** to **Public**.
+
+After that, **Sync from Steam** runs the workflow. It saves `steam-library.json` in the private repo, and the app shows what will change before applying it. A run takes 20 to 40 seconds.
+
+### Without cloud sync: paste
+
+Click **Import from Steam** (it's called **Import by pasting** when cloud sync is on). Enter your Steam ID and API key and click **Open my Steam library**, then copy the page Steam shows and paste it back. The key isn't saved. This uses the same merge rules as the one-click sync.
 
 ## Install it on your phone
 
@@ -110,6 +128,7 @@ app.js                library, game page, add/edit form, stats, sync & backup UI
 store.js              IndexedDB adapter + data sanitizing
 sync.js               optional GitHub cloud sync to a private repo
 lookup.js             game search and details (Wikidata, Wikipedia, Steam CDN)
+steam.js              Steam library parsing, the sync workflow, and the update-only merge
 styles.css            dark theme
 sw.js                 service worker: offline app shell
 manifest.webmanifest  name, icons, standalone display
@@ -121,7 +140,7 @@ tools/make-icons.py   regenerates the PNGs from the SVGs (needs Pillow)
 
 ```js
 game = {
-  id, title, status,              // completed | playing | backlog | played | dropped
+  id, title, status,              // completed | playing | backlog | unplayed | played | dropped
   platform, hours, rating,        // rating 1–10
   completion, startedAt, finishedAt, lastPlayedAt, notes, addedAt, updatedAt,
   // filled in from the lookup:
