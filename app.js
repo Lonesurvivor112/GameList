@@ -325,7 +325,9 @@ function openAdd() {
     <input id="q" type="search" placeholder="Search for a game, e.g. The Long Dark" autocomplete="off" aria-label="Search for a game">
     <p class="hint">Searches Wikipedia's game database: PC, console and mobile.</p>
     <div id="results" class="results"></div>
-    <button class="btn ghost full" id="manual">Can't find it? Add it manually</button>`);
+    <button class="btn ghost full" id="manual">Can't find it? Add it manually</button>
+    <button class="btn ghost full" id="add-steam">Import your whole Steam library</button>`);
+  $('#add-steam').addEventListener('click', openSteamImport);
 
   const q = $('#q');
   const results = $('#results');
@@ -765,16 +767,19 @@ function openSteamImport() {
   openDialog(`
     <div class="dlg-head"><h2>Import from Steam</h2><button class="x" data-close aria-label="Close">×</button></div>
     <form id="st-form" class="gform" autocomplete="off">
-      <h3 class="eyebrow">1. Open your library on Steam</h3>
-      <div class="row">
-        <label>Steam ID<input id="st-id" inputmode="numeric" autocapitalize="none" spellcheck="false" placeholder="7656119…" value="${esc(prefs.get('steamUser', ''))}"></label>
-        <label>Steam Web API key<input id="st-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="32 letters and numbers"></label>
-      </div>
-      <p class="hint"><strong>Steam ID:</strong> the 17-digit number on Steam's <strong>Account details</strong> page, or in your profile link if it ends in <code>/profiles/7656…</code>.
-        <strong>API key:</strong> free at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a>. For the domain, type anything, e.g. <code>localhost</code>. GameList never saves the key. Steam's link contains it, so close that tab when you're done.</p>
-      <button type="button" class="btn" id="st-open">Open my Steam library ↗</button>
-      <h3 class="eyebrow">2. Bring it back here</h3>
-      <p class="hint">Steam shows a page of text. Select all of it (Ctrl+A, or Cmd+A on a Mac), copy it, and paste it below.</p>
+      <ol class="steps">
+        <li><strong>Get a Steam API key</strong> (or use the one in your password manager). Open <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a> and sign in. For <em>Domain Name</em>, type <code>localhost</code>, tick the agreement and click <strong>Register</strong>. Copy the key. It's 32 letters and numbers.</li>
+        <li><strong>Find your Steam ID.</strong> Open <a href="https://store.steampowered.com/account/" target="_blank" rel="noopener noreferrer">store.steampowered.com/account</a>. Under your account name it says <em>Steam ID: 7656…</em>. Copy that 17-digit number. GameList remembers it next time.</li>
+        <li><strong>Enter both here and open your library.</strong>
+          <div class="row">
+            <label>Steam ID<input id="st-id" inputmode="numeric" autocapitalize="none" spellcheck="false" placeholder="7656119…" value="${esc(prefs.get('steamUser', ''))}"></label>
+            <label>Steam API key<input id="st-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="32 letters and numbers"></label>
+          </div>
+          <div class="actions"><button type="button" class="btn" id="st-open">Open my Steam library ↗</button></div></li>
+        <li><strong>Copy what Steam shows.</strong> A new tab opens with a page of text. Press <kbd>Ctrl</kbd>+<kbd>A</kbd> then <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>Cmd</kbd> on a Mac), then close that tab. Its address contains your key.</li>
+        <li><strong>Paste it below</strong> and click <strong>Continue</strong>. You'll see what will change before anything is saved.</li>
+      </ol>
+      <p class="hint">GameList never saves your key. If Steam shows no games, set <strong>Privacy settings → Game details</strong> to <strong>Public</strong> on your Steam profile.</p>
       <textarea id="st-text" rows="5" spellcheck="false" placeholder='{"response":{"game_count":…'></textarea>
       <div class="form-actions">
         <button type="button" class="btn" id="st-file-btn">Or choose a saved file…</button>
@@ -1003,6 +1008,16 @@ if (!('indexedDB' in window)) {
 }
 
 if ('serviceWorker' in navigator) {
+  // When a new version takes over, reload so it's used straight away
+  // (unless a dialog is open, so nothing half-typed is lost).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (dlg.open) { toast('GameList was updated. Reload the page to get the new version.'); return; }
+    reloading = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker did not register', e));
   });

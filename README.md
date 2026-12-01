@@ -41,11 +41,15 @@ Steam can't tell whether you finished a game, so mark those **Completed** yourse
 
 ### Import (the default)
 
-Click the cloud icon, then **Import from Steam**:
-1. Enter your Steam ID and your Steam Web API key, then click **Open my Steam library**. The key is free from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey); for the domain, type anything, e.g. `localhost`.
-2. Copy the page Steam shows, paste it back, and click **Continue**.
+Open it from **＋ Add game → Import your whole Steam library**, or from the cloud icon → **Import from Steam**.
 
-GameList never saves the key. Keep it in your password manager, or make a new one each time. Steam's link contains the key, so close that tab when you're done.
+1. **Get a Steam API key.** Go to [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) and sign in. For *Domain Name*, type `localhost`, tick the agreement and click **Register**. Copy the key (32 letters and numbers) into your password manager.
+2. **Find your Steam ID.** Go to [store.steampowered.com/account](https://store.steampowered.com/account/). Under your account name it says *Steam ID: 7656…*; copy that 17-digit number.
+3. **Enter both** in GameList and click **Open my Steam library**.
+4. **In the new tab,** press Ctrl+A then Ctrl+C, then close the tab (its address contains your key).
+5. **Paste** into GameList and click **Continue**, check the summary, then click **Update my library**.
+
+GameList never saves the key.
 
 ### Optional: one-click sync (needs cloud sync)
 

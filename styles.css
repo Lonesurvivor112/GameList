@@ -309,3 +309,6 @@ dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 .steps li { line-height: 1.5; }
 .steps a, #sx-msg a { color: var(--accent); }
 .steps .actions { margin-top: 6px; align-items: center; }
+#st-form .steps { margin: 0; }
+#st-form .steps .row { margin-top: 8px; }
+kbd { font: .78rem ui-monospace, Consolas, monospace; padding: 1px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; }
