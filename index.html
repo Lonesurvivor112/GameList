@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Locks down what the page may load and talk to. Scripts only from this
+     site; network only to GitHub's API (cloud sync) and the game-info
+     sources (Wikidata, Wikipedia). Cover art may come from any https host. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://api.github.com https://www.wikidata.org https://en.wikipedia.org; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>GameList</title>
+<meta name="description" content="Track the games you've completed, are playing, and want to play, across every platform.">
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0e1116">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GameList">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="logo"><img src="./icons/icon.svg" alt="" class="logo-mark"><span class="logo-text">GameList</span></a>
+    <nav>
+      <a href="#/" data-nav="library">Library</a>
+      <a href="#/stats" data-nav="stats">Stats</a>
+    </nav>
+    <button class="syncpill" id="sync-pill" hidden aria-label="Cloud sync status"></button>
+    <button class="iconbtn" id="settings-btn" aria-label="Sync and backup" title="Sync &amp; backup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="M12 12v6M9.5 15.5 12 18l2.5-2.5"/></svg>
+    </button>
+    <button class="btn primary" id="add-btn">＋ Add game</button>
+  </header>
+  <main id="view"><div class="loading">Opening your library…</div></main>
+  <dialog id="dlg"><div id="dlg-body"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

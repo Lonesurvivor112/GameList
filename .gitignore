@@ -1,0 +1,14 @@
+# This repo is PUBLIC. Your game library must never land in it.
+# It lives in the browser (IndexedDB) and, optionally, in a separate
+# private repo via cloud sync.
+*backup*.json
+gamelist-db*.json
+gamelist-*.csv
+conflicts/
+data/
+
+# local tooling
+.claude/settings.local.json
+__pycache__/
+.DS_Store
+Thumbs.db
