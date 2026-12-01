@@ -170,7 +170,8 @@ function renderLibrary() {
   renderGrid();
 }
 
-const playedKey = (g) => g.finishedAt || g.startedAt || g.addedAt || '';
+// Most recent play date; a backlog game with no dates sorts last rather than by when it was added.
+const playedKey = (g) => [g.finishedAt, g.lastPlayedAt, g.startedAt].filter(Boolean).sort().pop() || (g.status === 'backlog' ? '' : g.addedAt || '');
 
 function renderGrid() {
   const q = state.query.trim().toLowerCase();
@@ -197,9 +198,11 @@ function renderGrid() {
         <h2>${empty ? 'Your library is empty' : 'Nothing here yet'}</h2>
         <p>${empty ? 'Add the games you have finished, are playing, or want to play.' : 'No games match this view.'}</p>
         <button class="btn primary" id="empty-add">＋ Add game</button>
+        ${empty ? '<button class="btn" id="empty-steam">Import from Steam</button>' : ''}
         ${empty ? '<p class="small muted" style="margin-top:18px">Already use GameList on another device? <button class="linkbtn" data-open-settings>Connect cloud sync</button> or restore a backup.</p>' : ''}
       </div>`;
     $('#empty-add').addEventListener('click', openAdd);
+    $('#empty-steam')?.addEventListener('click', openSteamImport);
     grid.querySelector('[data-open-settings]')?.addEventListener('click', openSettings);
     return;
   }
@@ -231,6 +234,7 @@ function renderDetail(id) {
     ['Hours played', fmtHours(g.hours)],
     ['Completion', g.status === 'completed' ? g.completion : ''],
     ['Started', fmtDate(g.startedAt)],
+    ['Last played', fmtDate(g.lastPlayedAt)],
     ['Finished', ['completed', 'dropped', 'played'].includes(g.status) ? fmtDate(g.finishedAt) : ''],
     ['My rating', g.rating ? `${g.rating} / 10` : ''],
   ].filter(([, v]) => v);
@@ -283,6 +287,7 @@ function renderDetail(id) {
   const bg = safeUrl(g.backgroundUrl) || safeUrl(g.headerUrl) || safeUrl(g.artUrl) || safeUrl(g.coverUrl);
   if (bg) $('.hero-bg').style.backgroundImage = `url("${bg.replace(/"/g, '%22')}")`;
   $('#edit').addEventListener('click', () => openForm(g, false));
+  loadDescription(g);
   $('#del').addEventListener('click', () => {
     confirmDialog('Delete this game?', `<strong>${esc(g.title)}</strong> and your notes for it will be removed from your library.`, 'Delete', async () => {
       try {
@@ -480,6 +485,9 @@ function openSettings() {
     <div class="dlg-head"><h2>Sync &amp; backup</h2><button class="x" data-close aria-label="Close">×</button></div>
     <h3 class="eyebrow">Cloud sync (private GitHub repo)</h3>
     <div id="sync-box"></div>
+    <h3 class="eyebrow">Steam library</h3>
+    <p class="muted">Pull in every game you own on Steam, with your hours played. Run it again any time to update your hours.</p>
+    <div class="actions"><button class="btn" id="b-steam">Import from Steam</button></div>
     <h3 class="eyebrow">Backup file</h3>
     <p class="muted">${state.sync.connected
       ? 'Cloud sync keeps a copy in your private repo. A file of your own now and then is still good insurance.'
@@ -493,6 +501,7 @@ function openSettings() {
     </div>
     <h3 class="eyebrow">Install it</h3>
     <p class="muted small">On iPhone, open this page in Safari, tap <strong>Share</strong> and choose <strong>Add to Home Screen</strong>. On a PC, use the install icon in Chrome or Edge's address bar.</p>`);
+  $('#b-steam').addEventListener('click', openSteamImport);
   $('#b-json').addEventListener('click', exportJson);
   $('#b-csv').addEventListener('click', exportCsv);
   const file = $('#b-file');
@@ -657,6 +666,203 @@ function readBackup(file) {
   }, () => toast('Could not read that file.', 'error'));
 }
 
+// ---------- Steam library import ----------
+/* Steam's API blocks requests from web pages, so the person opens their library
+   in a new tab (a normal page visit) and pastes it back. The key is never saved. */
+const parseSteamUser = (text) => {
+  const s = String(text || '').trim();
+  const m = s.match(/steamcommunity\.com\/profiles\/(\d{17})/i) || s.match(/^(\d{17})$/);
+  return m ? m[1] : '';
+};
+
+function parseSteamLibrary(text) {
+  let data;
+  try { data = JSON.parse(String(text || '').trim()); } catch { return null; }
+  const list = Array.isArray(data) ? data : (data && data.response && data.response.games) || (data && data.games);
+  if (!Array.isArray(list)) return data && data.response ? [] : null;
+  return list.filter((x) => x && /^\d{1,10}$/.test(String(x.appid))).map((x) => ({
+    appid: String(x.appid),
+    name: String(x.name || '').trim().slice(0, 300) || `Steam app ${x.appid}`,
+    minutes: Math.max(0, Number(x.playtime_forever) || 0),
+    recent: Number(x.playtime_2weeks) > 0,
+    last: Number(x.rtime_last_played) > 0 ? new Date(Number(x.rtime_last_played) * 1000).toISOString().slice(0, 10) : '',
+  }));
+}
+
+function openSteamImport() {
+  openDialog(`
+    <div class="dlg-head"><h2>Import from Steam</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <form id="st-form" class="gform" autocomplete="off">
+      <h3 class="eyebrow">1. Open your library on Steam</h3>
+      <div class="row">
+        <label>Steam ID<input id="st-id" inputmode="numeric" autocapitalize="none" spellcheck="false" placeholder="7656119…" value="${esc(prefs.get('steamUser', ''))}"></label>
+        <label>Steam Web API key<input id="st-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="32 letters and numbers"></label>
+      </div>
+      <p class="hint"><strong>Steam ID:</strong> the 17-digit number on Steam's <strong>Account details</strong> page, or in your profile link if it ends in <code>/profiles/7656…</code>.
+        <strong>API key:</strong> free at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a>. For the domain, type anything, e.g. <code>localhost</code>. The key isn't saved.</p>
+      <button type="button" class="btn" id="st-open">Open my Steam library ↗</button>
+      <h3 class="eyebrow">2. Bring it back here</h3>
+      <p class="hint">Steam shows a page of text. Select all of it (Ctrl+A, or Cmd+A on a Mac), copy it, and paste it below.</p>
+      <textarea id="st-text" rows="5" spellcheck="false" placeholder='{"response":{"game_count":…'></textarea>
+      <div class="form-actions">
+        <button type="button" class="btn" id="st-file-btn">Or choose a saved file…</button>
+        <input id="st-file" type="file" accept="application/json,.json,.txt" hidden>
+        <button class="btn primary" type="submit">Continue</button>
+      </div>
+    </form>`);
+
+  $('#st-open').addEventListener('click', () => {
+    const user = parseSteamUser($('#st-id').value);
+    const key = $('#st-key').value.trim();
+    if (!user) { toast('Enter your 17-digit Steam ID (it starts with 7656).', 'error'); return; }
+    if (!/^[A-F0-9]{32}$/i.test(key)) { toast('A Steam Web API key is 32 letters and numbers.', 'error'); return; }
+    prefs.set('steamUser', user);
+    const url = 'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?' + new URLSearchParams({
+      key, steamid: user, include_appinfo: '1', include_played_free_games: '1', format: 'json',
+    });
+    window.open(url, '_blank', 'noopener,noreferrer');
+    $('#st-key').value = '';
+    $('#st-text').focus();
+  });
+  const file = $('#st-file');
+  $('#st-file-btn').addEventListener('click', () => file.click());
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if (f) f.text().then(previewSteam, () => toast('Could not read that file.', 'error'));
+  });
+  $('#st-form').addEventListener('submit', (e) => { e.preventDefault(); previewSteam($('#st-text').value); });
+}
+
+const titleKey = (t) => String(t || '').toLowerCase().replace(/[™®©]/g, '').replace(/[^a-z0-9]+/g, '');
+
+function planSteamImport(list) {
+  const bySteam = new Map(state.games.filter((g) => g.steamId).map((g) => [g.steamId, g]));
+  const byTitle = new Map(state.games.filter((g) => !g.steamId).map((g) => [titleKey(g.title), g]));
+  const plan = { updates: [], played: [], unplayed: [] };
+  const seen = new Set();
+  for (const item of list) {
+    if (seen.has(item.appid)) continue;
+    seen.add(item.appid);
+    const match = bySteam.get(item.appid) || byTitle.get(titleKey(item.name));
+    if (match) { byTitle.delete(titleKey(match.title)); plan.updates.push([match, item]); }
+    else (item.minutes > 0 ? plan.played : plan.unplayed).push(item);
+  }
+  return plan;
+}
+
+function previewSteam(text) {
+  const list = parseSteamLibrary(text);
+  if (list === null) { toast("That isn't the text from Steam's library page. Copy the whole page and try again.", 'error'); return; }
+  if (!list.length) {
+    toast('Steam sent back no games. In Steam, set Privacy settings → Game details to Public, then try again.', 'error');
+    return;
+  }
+  const plan = planSteamImport(list);
+  openDialog(`
+    <div class="dlg-head"><h2>Import from Steam</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <p>Found <strong>${plural(list.length, 'game')}</strong> in your Steam library.</p>
+    <ul class="mini-list plain">
+      <li><span>Played games to add</span><strong>${plan.played.length}</strong></li>
+      <li><span>Already in your library (hours updated)</span><strong>${plan.updates.length}</strong></li>
+      <li><span>Never played</span><strong>${plan.unplayed.length}</strong></li>
+    </ul>
+    ${plan.unplayed.length ? `<label class="check"><input type="checkbox" id="st-unplayed"> Also add the ${plural(plan.unplayed.length, 'game')} you've never played, to <strong>Want to Play</strong></label>` : ''}
+    <p class="hint">Played games go to <strong>Played</strong>, or to <strong>Playing</strong> if you played them in the last two weeks. Steam can't tell whether you finished a game, so move those to <strong>Completed</strong> yourself. Developer, genres and descriptions fill in over the next minute or two.</p>
+    <div class="form-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="st-go">Import</button></div>`);
+  $('#st-go').addEventListener('click', async () => {
+    const go = $('#st-go');
+    go.disabled = true;
+    go.textContent = 'Importing…';
+    try {
+      const n = await importSteam(plan, !!$('#st-unplayed')?.checked);
+      dlg.close();
+      location.hash = '#/';
+      toast(n.added
+        ? `Added ${plural(n.added, 'game')} from Steam${n.updated ? `, updated ${n.updated}` : ''}.`
+        : `Updated ${plural(n.updated, 'game')} from Steam.`);
+      enrichSteam();
+    } catch (e) {
+      toast(e.message || 'Import failed.', 'error');
+      go.disabled = false;
+      go.textContent = 'Import';
+    }
+  });
+}
+
+async function importSteam(plan, includeUnplayed) {
+  const now = new Date().toISOString();
+  const hoursOf = (item) => Math.round(item.minutes / 6) / 10;
+  const records = [];
+  for (const [g, item] of plan.updates) {
+    const r = Object.assign({}, g, { steamId: item.appid });
+    if (!g.coverUrl) Object.assign(r, lookup.steamArt(item.appid));
+    if (item.minutes > 0 && (!g.platform || g.platform === 'Steam')) r.hours = hoursOf(item);
+    if (item.last) r.lastPlayedAt = item.last;
+    if (g.status === 'backlog' && item.minutes > 0) r.status = item.recent ? 'playing' : 'played';
+    if (JSON.stringify(store.normGame(r)) !== JSON.stringify(store.normGame(g))) records.push(Object.assign(r, { updatedAt: now }));
+  }
+  const fresh = plan.played.concat(includeUnplayed ? plan.unplayed : []);
+  for (const item of fresh) {
+    records.push(Object.assign({
+      title: item.name,
+      status: item.minutes === 0 ? 'backlog' : item.recent ? 'playing' : 'played',
+      platform: 'Steam',
+      hours: item.minutes > 0 ? hoursOf(item) : null,
+      lastPlayedAt: item.last,
+      source: 'steam',
+      steamId: item.appid,
+      addedAt: now,
+    }, lookup.steamArt(item.appid)));
+  }
+  await store.putMany('games', records);
+  return { added: fresh.length, updated: records.length - fresh.length };
+}
+
+/* Fill in developer, genres, etc. for Steam games from Wikidata, 40 at a time. */
+let enriching = false;
+async function enrichSteam() {
+  if (enriching || navigator.onLine === false) return;
+  enriching = true;
+  try {
+    for (;;) {
+      const todo = state.games.filter((g) => g.steamId && !g.sourceId && !g.lookedUp).slice(0, 40);
+      if (!todo.length) break;
+      const info = await lookup.steamInfo(todo.map((g) => g.steamId));
+      const has = (v) => (Array.isArray(v) ? v.length > 0 : !!v);
+      const current = new Map(state.games.map((g) => [g.id, g]));
+      const recs = todo.map((t) => current.get(t.id)).filter(Boolean).map((g) => {
+        const r = Object.assign({}, g, { lookedUp: stamp() });
+        const i = info[g.steamId];
+        if (i) {
+          r.source = 'wikidata';
+          for (const [k, v] of Object.entries(i)) if (has(v) && !has(g[k])) r[k] = v;
+        }
+        return r;
+      });
+      await store.putMany('games', recs);
+    }
+  } catch (e) {
+    console.warn('Steam game details did not load', e);
+  } finally {
+    enriching = false;
+  }
+}
+
+/* A game page's description comes from Wikipedia the first time it's opened. */
+const describing = new Set();
+function loadDescription(g) {
+  if (!g.wikiTitle || g.description || describing.has(g.id)) return;
+  describing.add(g.id);
+  lookup.describe(g.wikiTitle).then((d) => {
+    if (!d || !d.description) return;
+    const patch = { description: d.description };
+    if (!g.wikiUrl && d.wikiUrl) patch.wikiUrl = d.wikiUrl;
+    if (!g.artUrl && d.artUrl) patch.artUrl = d.artUrl;
+    return store.update('games', g.id, patch);
+  }).catch(() => {});
+}
+
 // ---------- stats ----------
 function bars(rows, fmt = (v) => v) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
@@ -750,7 +956,7 @@ if (!('indexedDB' in window)) {
   Promise.all([store.getMeta('lastBackupAt'), store.all('games')])
     .then(([lastBackup]) => { state.lastBackup = typeof lastBackup === 'number' ? lastBackup : null; })
     .catch((e) => console.error(e))
-    .then(() => { state.ready = true; route(); })
+    .then(() => { state.ready = true; route(); setTimeout(enrichSteam, 4000); })
     .then(() => sync.init({
       status(i) {
         const wasConnected = state.sync.connected;

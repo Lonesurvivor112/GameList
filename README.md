@@ -26,6 +26,19 @@ All three can be reached straight from the browser with no key. Steam's store AP
 
 If a game can't be found, add it manually. Under **Artwork** in the edit form you can paste a Steam store link (to use its Steam artwork) or any `https://` image address as a custom cover.
 
+## Import your Steam library
+
+Click the **cloud icon**, then **Import from Steam**. It adds every game you own on Steam, with your hours played and the date you last played each one. Run it again any time to update your hours. It never makes duplicates.
+
+1. Get a free **Steam Web API key** at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). For the domain, type anything, e.g. `localhost`.
+2. Find your **Steam ID**: the 17-digit number (starting `7656…`) on Steam's *Account details* page.
+3. In the import window, enter both and click **Open my Steam library**. Steam opens your library as a page of text in a new tab.
+4. Select all of it, copy it, paste it back into GameList and click **Continue**. You can also save that page as a file and choose the file instead.
+
+Played games go to **Played**, or **Playing** if you played them in the last two weeks. Games you've never played are only added if you tick the box, and they go to **Want to Play**. Steam can't tell whether you finished a game, so move those to **Completed** yourself. Developer, genres and descriptions fill in by themselves shortly afterwards.
+
+This takes a copy-and-paste because Steam's API blocks requests from web pages. Your API key is only used to build the link and isn't saved anywhere. If Steam returns no games, set **Privacy settings → Game details** to **Public** on your Steam profile.
+
 ## Install it on your phone
 
 1. Open the live link in **Safari** on iPhone, or Chrome on Android.
@@ -110,11 +123,12 @@ tools/make-icons.py   regenerates the PNGs from the SVGs (needs Pillow)
 game = {
   id, title, status,              // completed | playing | backlog | played | dropped
   platform, hours, rating,        // rating 1–10
-  completion, startedAt, finishedAt, notes, addedAt, updatedAt,
+  completion, startedAt, finishedAt, lastPlayedAt, notes, addedAt, updatedAt,
   // filled in from the lookup:
   source, sourceId, steamId, wikiTitle, wikiUrl, storeUrl,
   coverUrl, headerUrl, artUrl, backgroundUrl,
-  description, developer, publisher, releaseDate, genres[], platformsAvailable[]
+  description, developer, publisher, releaseDate, genres[], platformsAvailable[],
+  lookedUp                        // date a Steam import was matched against Wikidata
 }
 ```
 

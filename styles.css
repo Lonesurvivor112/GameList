@@ -294,3 +294,12 @@ dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
   .detail-grid { grid-template-columns: 1fr; }
   .result-img { flex-basis: 80px; height: 30px; }
 }
+
+/* Steam import */
+#st-form .eyebrow { margin: 4px 0 -8px; }
+#st-form .hint { margin: 0; }
+#st-form #st-open { align-self: flex-start; }
+#st-text { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+.hint a { color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; cursor: pointer; }
+.check input { width: auto; margin-top: 3px; }

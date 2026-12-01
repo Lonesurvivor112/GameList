@@ -113,6 +113,7 @@ export async function search(term) {
 }
 
 const tidyGenre = (s) => {
+  if (/^video games? (with|about|set|based|featuring)\b/i.test(s)) return ''; // topics, not genres
   const t = s.replace(/\s+(video\s+)?games?$/i, '').trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 };
@@ -165,4 +166,54 @@ export async function details(item) {
   if (item.steamId) Object.assign(g, steamArt(item.steamId));
   else Object.assign(g, { coverUrl: g.artUrl, headerUrl: g.artUrl, backgroundUrl: g.artUrl, storeUrl: wikiUrl });
   return g;
+}
+
+/* Steam library enrichment: Wikidata items for many Steam app IDs at once.
+   -> { [appid]: { sourceId, wikiTitle, developer, publisher, genres, platformsAvailable, releaseDate } } */
+export async function steamInfo(appids) {
+  const out = {};
+  const ids = appids.map(String).filter((a) => /^\d{1,10}$/.test(a));
+  if (!ids.length) return out;
+  const s = await getJSON(WD + '?' + q({
+    action: 'query', list: 'search', srlimit: '50', srprop: '',
+    srsearch: 'haswbstatement:' + ids.map((a) => 'P1733=' + a).join('|'),
+  }));
+  const qids = ((s.query && s.query.search) || []).map((r) => r.title);
+  if (!qids.length) return out;
+  const e = await getJSON(WD + '?' + q({
+    action: 'wbgetentities', ids: qids.join('|'), props: 'labels|descriptions|claims|sitelinks',
+    languages: 'en', languagefallback: '1', sitefilter: 'enwiki',
+  }));
+  const items = qids.map((id) => e.entities && e.entities[id]).filter((x) => x && !x.missing).map((ent) => {
+    const item = parseEntity(ent);
+    item.steamIds = claims(ent, 'P1733').map(String);
+    return item;
+  });
+  const names = await labels(items.flatMap((i) => [...i.devIds, ...i.pubIds, ...i.genreIds, ...i.platIds])).catch(() => ({}));
+  const list = (l) => l.map((id) => names[id]).filter(Boolean);
+  for (const i of items) {
+    const info = {
+      sourceId: i.qid,
+      wikiTitle: i.wikiTitle,
+      developer: list(i.devIds).join(', '),
+      publisher: list(i.pubIds).join(', '),
+      genres: [...new Set(list(i.genreIds).map(tidyGenre).filter(Boolean))],
+      platformsAvailable: list(i.platIds),
+      releaseDate: i.releaseDate,
+    };
+    i.steamIds.filter((a) => ids.includes(a) && !out[a]).forEach((a) => { out[a] = info; });
+  }
+  return out;
+}
+
+/* The Wikipedia description and link for a game page, loaded when it's first opened. */
+export async function describe(wikiTitle) {
+  const s = await wikiSummary(wikiTitle);
+  if (!s) return null;
+  const art = s.originalimage || s.thumbnail;
+  return {
+    description: s.extract || '',
+    wikiUrl: s.content_urls && s.content_urls.desktop ? s.content_urls.desktop.page : '',
+    artUrl: art ? art.source : '',
+  };
 }

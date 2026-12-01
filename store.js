@@ -174,6 +174,21 @@ export function remove(collection, id) {
     }, (e) => { throw wrap(e); });
 }
 
+/* Add or replace many records in one transaction, with one re-render. */
+export function putMany(collection, records) {
+  const recs = records.map((r) => normGame(Object.assign({}, r, { id: r.id || uid() })));
+  if (!recs.length) return Promise.resolve([]);
+  return load(collection)
+    .then(() => tx(collection, 'readwrite', (store) => Promise.all(recs.map((r) => reqp(store.put(r))))))
+    .then(() => {
+      const ids = new Set(recs.map((r) => r.id));
+      cache[collection] = (cache[collection] || []).filter((r) => !ids.has(r.id)).concat(recs);
+      announce(collection);
+      localChanged();
+      return recs.map((r) => r.id);
+    }, (e) => { throw wrap(e); });
+}
+
 export function all(collection) {
   return load(collection).then((rows) => rows.map(clone));
 }
@@ -204,7 +219,7 @@ const STR_FIELDS = {
   title: 300, platform: 100, completion: 100, notes: 20000,
   source: 20, sourceId: 40, steamId: 20, wikiTitle: 300,
   coverUrl: 1000, headerUrl: 1000, artUrl: 1000, backgroundUrl: 1000, storeUrl: 1000, wikiUrl: 1000,
-  description: 5000, developer: 500, publisher: 500, releaseDate: 40, addedAt: 40, updatedAt: 40,
+  description: 5000, developer: 500, publisher: 500, releaseDate: 40, addedAt: 40, updatedAt: 40, lookedUp: 40,
 };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -233,6 +248,7 @@ export function normGame(r) {
   g.rating = numOrNull(r.rating, 1, 10);
   g.startedAt = DATE_RE.test(r.startedAt || '') ? r.startedAt : '';
   g.finishedAt = DATE_RE.test(r.finishedAt || '') ? r.finishedAt : '';
+  if (DATE_RE.test(r.lastPlayedAt || '')) g.lastPlayedAt = r.lastPlayedAt;
   g.genres = strList(r.genres, 12);
   g.platformsAvailable = strList(r.platformsAvailable, 20);
   return g;
